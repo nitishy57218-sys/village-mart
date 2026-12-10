@@ -1,0 +1,133 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  SELLER
+  ADMIN
+  DELIVERY_PARTNER
+}
+
+enum SellerStatus {
+  PENDING_VERIFICATION
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum OrderStatus {
+  PENDING
+  ACCEPTED
+  PREPARING
+  READY_FOR_PICKUP
+  PICKED_UP
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+  REJECTED
+}
+
+model User {
+  id String @id @default(cuid())
+  name String
+  phone String @unique
+  email String?
+  role Role @default(CUSTOMER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  addresses Address[]
+  seller Seller?
+  customerOrders Order[]
+    @@index([role])
+}
+model OtpCode {
+  id String @id @default(cuid())
+  phone String
+  codeHash String
+  expiresAt DateTime
+  consumedAt DateTime?
+  attempts Int @default(0)
+  createdAt DateTime @default(now())
+  @@index([phone, createdAt])
+}
+model Address {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  line1 String
+  village String
+  pinCode String
+  state String
+  isDefault Boolean @default(false)
+  createdAt DateTime @default(now())
+  @@index([pinCode, village])
+}
+model Seller {
+  id String @id @default(cuid())
+  userId String @unique
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  shopName String
+  ownerName String
+  village String
+  pinCode String
+  category String
+  businessLicense String?
+  status SellerStatus @default(PENDING_VERIFICATION)
+  commissionPercent Decimal @default(5) @db.Decimal(5,2)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  products Product[]
+  orders Order[]
+  @@index([village, pinCode, status])
+}
+model Product {
+  id String @id @default(cuid())
+  sellerId String
+  seller Seller @relation(fields:[sellerId], references:[id], onDelete:Restrict)
+  name String
+  category String
+  price Decimal @db.Decimal(10,2)
+  unit String
+  stock Int @default(0)
+  imageUrl String?
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orderItems OrderItem[]
+  @@index([category, isActive])
+  @@index([sellerId, isActive])
+}
+model Order {
+  id String @id @default(cuid())
+  customerId String
+  customer User @relation(fields:[customerId], references:[id], onDelete:Restrict)
+  sellerId String
+  seller Seller @relation(fields:[sellerId], references:[id], onDelete:Restrict)
+  status OrderStatus @default(PENDING)
+  subtotal Decimal @db.Decimal(10,2)
+  deliveryFee Decimal @db.Decimal(10,2)
+  total Decimal @db.Decimal(10,2)
+  deliveryAddress String
+  village String
+  pinCode String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  items OrderItem[]
+  @@index([customerId, createdAt])
+  @@index([sellerId, status, createdAt])
+}
+model OrderItem {
+  id String @id @default(cuid())
+  orderId String
+  order Order @relation(fields:[orderId], references:[id], onDelete:Cascade)
+  productId String
+  product Product @relation(fields:[productId], references:[id], onDelete:Restrict)
+  quantity Int
+  unitPrice Decimal @db.Decimal(10,2)
+}
